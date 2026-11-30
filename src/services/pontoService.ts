@@ -182,7 +182,8 @@ export const verificarPontoDuplicado = async (
  * sem pedido de "Esqueci de bater". Entram sem horário e sem desconto.
  * Igual ao banco: sql/liberar_ponto_set_out.sql (mudar lá também).
  */
-export const PONTO_LIVRE = { inicio: '2026-09-01', fim: '2026-10-31', prazo: '2026-11-30' };
+// prazo era 30/11; estendido até 04/12 (sql/estender_regularizacao_04_12.sql)
+export const PONTO_LIVRE = { inicio: '2026-09-01', fim: '2026-10-31', prazo: '2026-12-04' };
 
 export const pontoLivreAtivo = (): boolean => getTodayLocal() <= PONTO_LIVRE.prazo;
 

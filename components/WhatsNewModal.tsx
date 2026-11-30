@@ -179,7 +179,7 @@ const PASSOS: Passo[] = [
             <><strong>Teve um motivo para o atraso?</strong> Em Meus Pontos, toque em "Justificar atraso". Se a administração aprovar, o desconto é retirado.</>,
             <><strong>Não conseguiu bater o ponto?</strong> Em Meus Pontos, toque em "Esqueci de bater o ponto" e informe o plantão e o motivo.</>,
             <>Nos dois casos o prazo é de <strong>até 2 dias depois do plantão</strong>.</>,
-            <><strong>Só até 30/11:</strong> pelo "Esqueci de bater o ponto" você também pode pedir plantões de setembro, outubro e novembro que ficaram sem lançar.</>,
+            <><strong>Só até 04/12:</strong> pelo "Esqueci de bater o ponto" você também pode pedir plantões de setembro, outubro e novembro que ficaram sem lançar.</>,
         ],
     },
     {

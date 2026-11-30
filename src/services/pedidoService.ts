@@ -29,13 +29,14 @@ export const estaNoPrazo = (dataDia: string): boolean =>
  * Igual ao banco: sql/ajustar_prazo_ponto_esquecido.sql
  */
 export const TRANSICAO_INICIO = '2026-09-01';
-export const TRANSICAO_FIM = '2026-11-30';
+// Era 30/11; estendido até 04/12 para a regularização do fechamento (sql/estender_regularizacao_04_12.sql)
+export const TRANSICAO_FIM = '2026-12-04';
 
 export const emTransicao = (): boolean => getTodayLocal() <= TRANSICAO_FIM;
 
 /**
  * Justificativa de atraso: até TRANSICAO_FIM não tem prazo; depois volta para PRAZO_PEDIDO_DIAS.
- * Igual ao banco: sql/ajustar_prazo_justificativa_atraso.sql
+ * Igual ao banco: pedir_abono_atraso (sql/estender_regularizacao_04_12.sql)
  */
 export const podeJustificarAtraso = (dataDia: string): boolean =>
   dataDia <= getTodayLocal() && (emTransicao() || estaNoPrazo(dataDia));

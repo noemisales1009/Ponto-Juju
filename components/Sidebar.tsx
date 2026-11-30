@@ -25,8 +25,6 @@ const CAMINHOS = {
   ganhos: ['M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z'],
   relatorios: ['M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'],
   escala: ['M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0h18M9.75 14.25h4.5'],
-  // Cédulas: diferente da moeda de "Ganhos" (antes era só um cifrão solto)
-  financeiro: ['M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm3 0h.008v.008H18V10.5zm-12 0h.008v.008H6V10.5z'],
   gerencia: ['M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0m-9.75 0h6'],
   pedidos: ['M2.25 13.5h3.86a2.25 2.25 0 012.012 1.244l.256.512a2.25 2.25 0 002.013 1.244h3.218a2.25 2.25 0 002.013-1.244l.256-.512a2.25 2.25 0 012.013-1.244h3.859m-19.5.338V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18v-4.162c0-.224-.034-.447-.1-.661L19.24 5.338a2.25 2.25 0 00-2.15-1.588H6.911a2.25 2.25 0 00-2.15 1.588L2.35 13.177a2.25 2.25 0 00-.1.661z'],
   atrasos: ['M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z'],
@@ -57,7 +55,6 @@ const GANHOS: Item = { view: 'earnings', label: 'Ganhos', icone: 'ganhos' };
 const RELATORIOS: Item = { view: 'reports', label: 'Relatórios', icone: 'relatorios' };
 const PERFIL: Item = { view: 'profile', label: 'Perfil', icone: 'perfil' };
 const ESCALA: Item = { view: 'staffing', label: 'Escala', icone: 'escala' };
-const FINANCEIRO: Item = { view: 'financial', label: 'Financeiro', icone: 'financeiro' };
 const GERENCIA: Item = { view: 'management', label: 'Gerência', icone: 'gerencia' };
 const PEDIDOS: Item = { view: 'requests', label: 'Pedidos', icone: 'pedidos' };
 const ATRASOS: Item = { view: 'late-report', label: 'Atrasos', icone: 'atrasos' };
@@ -67,38 +64,31 @@ const ADMIN: Item = { view: 'admin', label: 'Admin', icone: 'admin' };
 
 // Menu lateral (computador): todos primeiro, depois as telas do admin
 const LATERAL_TODOS: Item[] = [INICIO, MEUS_PONTOS, GANHOS, RELATORIOS];
-const LATERAL_ADMIN: Item[] = [ESCALA, FINANCEIRO, GERENCIA, PEDIDOS, ATRASOS, LOCALIZACAO, DISTRIBUICAO];
+const LATERAL_ADMIN: Item[] = [ESCALA, GERENCIA, PEDIDOS, ATRASOS, LOCALIZACAO, DISTRIBUICAO];
 
 // Barra de baixo (celular), na ordem em que as abas aparecem: a bolha da aba ativa usa esta ordem
 const ABAS_CELULAR: Item[] = [INICIO, MEUS_PONTOS, GANHOS, RELATORIOS, PERFIL];
 
 // Menu flutuante do admin (celular)
-const MENU_ADMIN_CELULAR: Item[] = [ESCALA, FINANCEIRO, GERENCIA, RELATORIOS, PEDIDOS, ATRASOS, LOCALIZACAO, DISTRIBUICAO, ADMIN];
+const MENU_ADMIN_CELULAR: Item[] = [ESCALA, GERENCIA, RELATORIOS, PEDIDOS, ATRASOS, LOCALIZACAO, DISTRIBUICAO, ADMIN];
 
 /**
- * Linha do menu lateral. A tela aberta vira uma "aba" da cor do fundo da página, que encosta na
- * borda direita do menu e parece continuar no conteúdo; os dois cantinhos curvos (em cima e embaixo)
- * são feitos com sombra da mesma cor do fundo da página (#F8FAFC no claro, #0F172A no escuro).
+ * Linha do menu lateral. O destaque da tela aberta (a "aba") é desenhado por AbaDeslizante, que
+ * desliza até a linha clicada; aqui a linha só muda a cor do texto e do ícone.
  */
 const LinkLateral: React.FC<{ item: Item; ativo: boolean; onClick: () => void; aviso?: number }> = ({ item, ativo, onClick, aviso }) => (
-    <li className="relative">
-        {ativo && (
-            <>
-                <span aria-hidden="true" className="pointer-events-none absolute right-0 -top-4 z-10 h-4 w-4 rounded-br-2xl shadow-[6px_6px_0_6px_#F8FAFC] dark:shadow-[6px_6px_0_6px_#0F172A]"></span>
-                <span aria-hidden="true" className="pointer-events-none absolute right-0 -bottom-4 z-10 h-4 w-4 rounded-tr-2xl shadow-[6px_-6px_0_6px_#F8FAFC] dark:shadow-[6px_-6px_0_6px_#0F172A]"></span>
-            </>
-        )}
+    <li className="relative z-10" data-view={item.view}>
         <button
             onClick={onClick}
             aria-current={ativo ? 'page' : undefined}
-            className={`group flex w-full items-center gap-3 rounded-l-full py-1.5 pl-1.5 pr-4 text-[0.9375rem] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pmp-primary ${
+            className={`group flex w-full items-center gap-3 rounded-l-full py-1.5 pl-1.5 pr-4 text-[0.9375rem] transition-colors duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pmp-primary ${
                 ativo
-                    ? 'bg-pmp-background font-semibold text-pmp-primary dark:bg-dark-pmp-background dark:text-dark-pmp-primary-light'
+                    ? 'font-semibold text-pmp-primary dark:text-dark-pmp-primary-light'
                     : 'text-slate-700 hover:bg-white/70 hover:text-pmp-primary-dark dark:text-slate-300 dark:hover:bg-slate-700/50 dark:hover:text-dark-pmp-text-primary'
             }`}
         >
             <span
-                className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full transition-colors ${
+                className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full transition-colors duration-300 ${
                     ativo
                         ? 'bg-pmp-primary text-white shadow-sm dark:bg-dark-pmp-primary'
                         : 'bg-white text-pmp-primary shadow-sm shadow-pmp-primary/10 dark:bg-slate-700/60 dark:text-slate-300 dark:shadow-none dark:group-hover:text-dark-pmp-primary-light'
@@ -113,6 +103,55 @@ const LinkLateral: React.FC<{ item: Item; ativo: boolean; onClick: () => void; a
         </button>
     </li>
 );
+
+/**
+ * A "aba" da tela aberta no menu lateral: da cor do fundo da página, encosta na borda direita do menu
+ * e parece continuar no conteúdo. Os dois cantinhos curvos (em cima e embaixo) são sombras da mesma
+ * cor do fundo (#F8FAFC no claro, #0F172A no escuro). É uma só para o menu todo: ao trocar de tela,
+ * ela desliza até a linha nova em vez de sumir de uma e aparecer na outra.
+ */
+const AbaDeslizante: React.FC<{ lista: HTMLUListElement | null; view: View; deps: unknown }> = ({ lista, view, deps }) => {
+    const [posicao, setPosicao] = React.useState<{ top: number; height: number } | null>(null);
+    // Sem animação na primeira vez: a aba já nasce no lugar, sem vir deslizando do topo
+    const [animar, setAnimar] = React.useState(false);
+
+    // A lista chega por estado (e não por useRef): na montagem, o efeito da aba roda antes de o
+    // React ligar a ref da lista, e a aba não aparecia até o primeiro clique
+    React.useLayoutEffect(() => {
+        if (!lista) return;
+        const medir = () => {
+            const linha = lista.querySelector<HTMLElement>(`[data-view="${view}"]`);
+            setPosicao(linha ? { top: linha.offsetTop, height: linha.offsetHeight } : null);
+        };
+        medir();
+        // Fonte carregando, menu do admin aparecendo, zoom: a linha muda de lugar e a aba acompanha
+        const observador = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(medir) : null;
+        observador?.observe(lista);
+        return () => observador?.disconnect();
+    }, [lista, view, deps]);
+
+    React.useEffect(() => {
+        if (!posicao || animar) return;
+        const quadro = requestAnimationFrame(() => setAnimar(true));
+        return () => cancelAnimationFrame(quadro);
+    }, [posicao, animar]);
+
+    if (!posicao) return null;
+
+    return (
+        <li
+            aria-hidden="true"
+            className={`pointer-events-none absolute inset-x-0 top-0 !mt-0 ${
+                animar ? 'transition-[transform,height] duration-300 ease-out motion-reduce:transition-none' : ''
+            }`}
+            style={{ transform: `translateY(${posicao.top}px)`, height: posicao.height }}
+        >
+            <span className="absolute right-0 -top-4 h-4 w-4 rounded-br-2xl shadow-[6px_6px_0_6px_#F8FAFC] dark:shadow-[6px_6px_0_6px_#0F172A]"></span>
+            <span className="absolute inset-0 rounded-l-full bg-pmp-background dark:bg-dark-pmp-background"></span>
+            <span className="absolute right-0 -bottom-4 h-4 w-4 rounded-tr-2xl shadow-[6px_-6px_0_6px_#F8FAFC] dark:shadow-[6px_-6px_0_6px_#0F172A]"></span>
+        </li>
+    );
+};
 
 /** Aba da barra de baixo (celular) */
 const AbaCelular: React.FC<{ item: Item; ativo: boolean; onClick: () => void }> = ({ item, ativo, onClick }) => (
@@ -133,6 +172,7 @@ const AbaCelular: React.FC<{ item: Item; ativo: boolean; onClick: () => void }> 
 
 const Sidebar: React.FC<SidebarProps> = ({ user, currentView, setCurrentView, isOpen, setIsOpen, isAdmin = false, pendingRequests = 0 }) => {
     const [showAdminMenu, setShowAdminMenu] = React.useState(false);
+    const [listaLateral, setListaLateral] = React.useState<HTMLUListElement | null>(null);
 
     const handleNavClick = (view: View) => {
         setCurrentView(view);
@@ -169,7 +209,7 @@ const Sidebar: React.FC<SidebarProps> = ({ user, currentView, setCurrentView, is
                   Ponto Kids
                 </div>
             </div>
-            <ul className="space-y-1 font-medium flex-grow pb-28">
+            <ul ref={setListaLateral} className="relative space-y-1 font-medium flex-grow pb-28">
                 {LATERAL_TODOS.map(linkLateral)}
 
                 {isAdmin && (
@@ -183,6 +223,9 @@ const Sidebar: React.FC<SidebarProps> = ({ user, currentView, setCurrentView, is
 
                 {/* 🔐 ADMIN ONLY */}
                 {isAdmin && linkLateral(ADMIN)}
+
+                {/* Por último na lista: assim não empurra as linhas; fica atrás delas pelo z-10 de cada linha */}
+                <AbaDeslizante lista={listaLateral} view={currentView} deps={isAdmin} />
             </ul>
           </div>
         </div>

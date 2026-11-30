@@ -9,7 +9,6 @@ import Earnings from './components/Earnings';
 import MyRecords from './components/MyRecords';
 import Profile from './components/Profile';
 import Sidebar from './components/Sidebar';
-import FinancialReport from './components/FinancialReport';
 import DataManagement from './components/DataManagement';
 import StaffingReport from './components/StaffingReport';
 import AdminDashboard from './components/AdminDashboard';
@@ -30,7 +29,7 @@ import { supabase } from './services/supabaseClient';
 
 // Telas restritas a administradores. Isto só controla a interface:
 // a barreira real de acesso aos dados é a RLS/permissões no Supabase.
-const ADMIN_VIEWS: View[] = ['financial', 'management', 'staffing', 'admin', 'absence-distribution', 'late-report', 'requests', 'location'];
+const ADMIN_VIEWS: View[] = ['management', 'staffing', 'admin', 'absence-distribution', 'late-report', 'requests', 'location'];
 
 const App: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -202,8 +201,6 @@ const App: React.FC = () => {
         return <MyRecords currentUser={currentUser!} />;
       case 'profile':
         return <Profile user={currentUser!} onUpdateUser={handleUpdateUser} />;
-      case 'financial':
-        return <FinancialReport />;
       case 'management':
         return <DataManagement />;
       case 'staffing':
