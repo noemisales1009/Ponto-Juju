@@ -3,7 +3,7 @@ import { User, Sector, Shift, PontoRow } from '../types';
 import { GPS_OBRIGATORIO, SECTOR_CONFIG, getSectorSlots, SECTOR_ID_MAP, SHIFT_START_HOUR, matchesShift } from '../constants';
 import { PONTO_LIVRE, dataLiberadaSemPedido, pontoLivreAtivo, registrarPonto } from '../src/services/pontoService';
 import { buscarTrocaPendente, confirmarTroca } from '../src/services/trocaService';
-import { HorasPlantao, TURNOS_SEGUINTES, abrirJornada, avisarJornadaAtualizada, horarioFim } from '../src/services/jornadaService';
+import { HorasPlantao, TURNO_INICIO, TURNOS_SEGUINTES, abrirJornada, avisarJornadaAtualizada, horarioFim } from '../src/services/jornadaService';
 import { supabase } from '../services/supabaseClient';
 import { formatDateBR, formatMinutes, formatTimeBR, getTodayLocal, isValidDateISO, toDbTimestamp } from '../utils/date';
 import { friendlyError } from '../utils/errors';
@@ -106,15 +106,18 @@ const ShiftCard: React.FC<{
     // Turno de plantão de 12h/24h: só o admin edita ou apaga (o banco também recusa)
     const canEditRecord = (rec: PontoRow) => isAdmin || (String(rec.created_by) === String(currentUser.id) && !rec.jornada_id);
 
-    // Plantão de 12h/24h: começa na Manhã de hoje, antes de a Tarde começar, em setor com os três turnos
+    // Plantão longo, em setor que tem os turnos seguintes, antes de o próximo turno começar:
+    // 12h ou 24h começam na Manhã (até 13h); 18h começa na Tarde (até 19h)
     const [duracaoModo, setDuracaoModo] = useState<'bater' | 'converter' | null>(null);
-    const minhaManha = shift === 'Manhã' ? shiftPresences.find(r => String(r.user_id) === String(currentUser.id)) : undefined;
-    const podePlantaoLongo = shift === 'Manhã'
+    const turnosDoSetor = SECTOR_CONFIG[sector].shifts;
+    const proximoTurno: Shift | null = shift === 'Manhã' ? 'Tarde' : shift === 'Tarde' ? 'Noite' : null;
+    const minhaEntrada = proximoTurno ? shiftPresences.find(r => String(r.user_id) === String(currentUser.id)) : undefined;
+    const podePlantaoLongo = proximoTurno !== null
         && isToday
         && !isFreeDate
-        && SECTOR_CONFIG[sector].shifts.includes('Tarde')
-        && SECTOR_CONFIG[sector].shifts.includes('Noite')
-        && new Date().getHours() < SHIFT_START_HOUR['Tarde'];
+        && turnosDoSetor.includes('Noite')
+        && (shift === 'Tarde' || turnosDoSetor.includes('Tarde'))
+        && new Date().getHours() < SHIFT_START_HOUR[proximoTurno];
 
     // Vaga cheia ou registro do próprio médico em algum turno seguinte: não deixa marcar
     const bloqueioPlantaoLongo = (horas: HorasPlantao): string | null => {
@@ -131,7 +134,7 @@ const ShiftCard: React.FC<{
     };
 
     const mensagemPlantaoLongo = (horas: HorasPlantao, fim: string) =>
-        `Plantão de ${horas}h marcado: Manhã, ${TURNOS_SEGUINTES[horas].join(' e ')} estão no seu nome. ` +
+        `Plantão de ${horas}h marcado: ${[TURNO_INICIO[horas], ...TURNOS_SEGUINTES[horas]].join(', ').replace(/, ([^,]*)$/, ' e $1')} estão no seu nome. ` +
         `Não esqueça de bater o FIM do plantão às ${fim}. Até lá, o valor fica aguardando.`;
 
     // Um colega avisou que passou este plantão e já pagou: quem bateu o ponto confirma
@@ -223,7 +226,7 @@ const ShiftCard: React.FC<{
                     const jornada = await abrirJornada(Number(resultado.dados?.id), horas);
                     mensagemPlantao = jornada.sucesso
                         ? mensagemPlantaoLongo(horas, horarioFim(jornada.dados))
-                        : `❌ O ponto da Manhã foi batido, mas não deu para marcar o plantão de ${horas}h: ${jornada.erro} Bata o ponto de cada turno normalmente.`;
+                        : `❌ O ponto da ${shift} foi batido, mas não deu para marcar o plantão de ${horas}h: ${jornada.erro} Bata o ponto de cada turno normalmente.`;
                     if (jornada.sucesso) avisarJornadaAtualizada();
                 }
                 alert(mensagemPlantao ? `${mensagemPonto}\n\n${mensagemPlantao}` : mensagemPonto);
@@ -240,9 +243,9 @@ const ShiftCard: React.FC<{
         }
     };
 
-    // Já bateu só a Manhã e resolveu ficar 12h ou 24h
-    const converterManha = async (horas: HorasPlantao) => {
-        if (!minhaManha) return;
+    // Já bateu só o turno e resolveu ficar mais (Manhã: 12h ou 24h; Tarde: 18h)
+    const converterEntrada = async (horas: HorasPlantao) => {
+        if (!minhaEntrada) return;
         const bloqueio = bloqueioPlantaoLongo(horas);
         if (bloqueio) {
             alert(`⚠️ ${bloqueio}`);
@@ -251,7 +254,7 @@ const ShiftCard: React.FC<{
 
         setIsSaving(true);
         try {
-            const jornada = await abrirJornada(minhaManha.id, horas);
+            const jornada = await abrirJornada(minhaEntrada.id, horas);
             if (jornada.sucesso === false) {
                 alert(`❌ ${jornada.erro}`);
                 return;
@@ -268,7 +271,7 @@ const ShiftCard: React.FC<{
         const modo = duracaoModo;
         setDuracaoModo(null);
         if (modo === 'converter') {
-            if (horas) converterManha(horas);
+            if (horas) converterEntrada(horas);
             return;
         }
         baterPonto(horas);
@@ -334,21 +337,22 @@ const ShiftCard: React.FC<{
                     </svg>
                 </button>
             </div>
-            {minhaManha && !minhaManha.jornada_id && podePlantaoLongo && (
+            {minhaEntrada && !minhaEntrada.jornada_id && podePlantaoLongo && (
                 <button
                     type="button"
                     onClick={() => setDuracaoModo('converter')}
                     disabled={isSaving}
                     className="mt-3 w-full min-h-[40px] px-4 rounded-lg border border-pmp-primary/40 dark:border-dark-pmp-primary/40 text-sm font-semibold text-pmp-primary dark:text-dark-pmp-primary hover:bg-pmp-primary/10 dark:hover:bg-dark-pmp-primary/20 disabled:opacity-50 transition-colors"
                 >
-                    Vou ficar 12h ou 24h
+                    {shift === 'Manhã' ? 'Vou ficar 12h ou 24h' : 'Vou ficar 18h'}
                 </button>
             )}
             <PlantaoLongoModal
                 isOpen={duracaoModo !== null}
                 onClose={() => setDuracaoModo(null)}
                 onEscolher={escolherDuracao}
-                mostrarSoManha={duracaoModo === 'bater'}
+                turno={shift}
+                mostrarSoTurno={duracaoModo === 'bater'}
             />
         </div>
     );

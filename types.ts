@@ -49,13 +49,13 @@ export interface PontoRow {
   aguardando_fim?: boolean;
 }
 
-/** Linha da tabela ponto_jornada: plantão de 12h (7h às 19h) ou 24h (7h às 7h) */
+/** Linha da tabela ponto_jornada: plantão de 12h (7h às 19h), 18h (13h às 7h) ou 24h (7h às 7h) */
 export interface PontoJornada {
   id: number;
   user_id: string;
   setor_id: number;
   data_dia: string;
-  horas: 12 | 24;
+  horas: 12 | 18 | 24;
   fim_previsto: string;
   fim_em: string | null;
   fim_origem: 'batido' | 'pedido' | null;

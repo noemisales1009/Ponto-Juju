@@ -324,7 +324,7 @@ const MyRecords: React.FC<MyRecordsProps> = ({ currentUser }) => {
                             <li key={pedido.id} className="p-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
                                 <div className="min-w-0">
                                     <p className="text-sm font-semibold text-pmp-text-primary dark:text-dark-pmp-text-primary">
-                                        {formatDateBR(pedido.data_dia)} · {pedido.tipo === 'fim' ? 'Plantão de 12h ou 24h' : pedido.turno} · {getSectorName(pedido.setor_id) ?? 'Sem setor'}
+                                        {formatDateBR(pedido.data_dia)} · {pedido.tipo === 'fim' ? 'Plantão longo' : pedido.turno} · {getSectorName(pedido.setor_id) ?? 'Sem setor'}
                                     </p>
                                     <p className="text-sm text-pmp-text-secondary dark:text-dark-pmp-text-secondary">
                                         {TIPO_PEDIDO_LABEL[pedido.tipo]}

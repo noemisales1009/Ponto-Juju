@@ -1,26 +1,39 @@
 import React from 'react';
+import { Shift } from '../types';
 import { HorasPlantao } from '../src/services/jornadaService';
 
 interface PlantaoLongoModalProps {
     isOpen: boolean;
     onClose: () => void;
-    /** null = só a Manhã (ponto comum) */
+    /** null = só o turno que está sendo batido (ponto comum) */
     onEscolher: (horas: HorasPlantao | null) => void;
-    /** false quando a Manhã já foi batida: só sobram 12h e 24h */
-    mostrarSoManha?: boolean;
+    /** Turno que está sendo batido: Manhã (12h ou 24h) ou Tarde (18h) */
+    turno: Shift;
+    /** false quando o turno já foi batido: só sobram as opções de plantão longo */
+    mostrarSoTurno?: boolean;
 }
 
-const OPCOES: { horas: HorasPlantao | null; titulo: string; detalhe: string }[] = [
-    { horas: null, titulo: 'Só a Manhã', detalhe: '7h às 13h · bate o ponto só agora' },
-    { horas: 12, titulo: '12 horas', detalhe: '7h às 19h · Manhã e Tarde · bate o fim às 19h' },
-    { horas: 24, titulo: '24 horas', detalhe: '7h às 7h de amanhã · Manhã, Tarde e Noite · bate o fim às 7h' },
-];
+type Opcao = { horas: HorasPlantao | null; titulo: string; detalhe: string };
 
-/** Pergunta ao bater a Manhã: quanto tempo o médico vai ficar no plantão */
-const PlantaoLongoModal: React.FC<PlantaoLongoModalProps> = ({ isOpen, onClose, onEscolher, mostrarSoManha = true }) => {
+const OPCOES: Partial<Record<Shift, Opcao[]>> = {
+    'Manhã': [
+        { horas: null, titulo: 'Só a Manhã', detalhe: '7h às 13h · bate o ponto só agora' },
+        { horas: 12, titulo: '12 horas', detalhe: '7h às 19h · Manhã e Tarde · bate o fim às 19h' },
+        { horas: 24, titulo: '24 horas', detalhe: '7h às 7h de amanhã · Manhã, Tarde e Noite · bate o fim às 7h' },
+    ],
+    'Tarde': [
+        { horas: null, titulo: 'Só a Tarde', detalhe: '13h às 19h · bate o ponto só agora' },
+        { horas: 18, titulo: '18 horas', detalhe: '13h às 7h de amanhã · Tarde e Noite · bate o fim às 7h' },
+    ],
+};
+
+/** Pergunta ao bater a Manhã ou a Tarde: quanto tempo o médico vai ficar no plantão */
+const PlantaoLongoModal: React.FC<PlantaoLongoModalProps> = ({ isOpen, onClose, onEscolher, turno, mostrarSoTurno = true }) => {
     if (!isOpen) return null;
 
-    const opcoes = mostrarSoManha ? OPCOES : OPCOES.filter(o => o.horas !== null);
+    const todas = OPCOES[turno] ?? [];
+    const opcoes = mostrarSoTurno ? todas : todas.filter(o => o.horas !== null);
+    const horasLongas = todas.filter(o => o.horas).map(o => o.horas).join(' ou ');
 
     return (
         <div className="fixed inset-0 bg-black bg-opacity-60 z-[60] flex justify-center items-end sm:items-center sm:p-4" aria-modal="true" role="dialog" aria-labelledby="plantao-longo-titulo">
@@ -34,7 +47,7 @@ const PlantaoLongoModal: React.FC<PlantaoLongoModalProps> = ({ isOpen, onClose, 
                     </button>
                 </div>
                 <p className="mb-5 text-sm leading-relaxed text-pmp-text-secondary dark:text-dark-pmp-text-secondary">
-                    No plantão de 12 ou 24 horas, você bate só o início e o fim. Os turnos seguintes já ficam no seu nome.
+                    No plantão de {horasLongas} horas, você bate só o início e o fim. Os turnos seguintes já ficam no seu nome.
                     Se sair antes da hora, o tempo que faltou é descontado.
                 </p>
 

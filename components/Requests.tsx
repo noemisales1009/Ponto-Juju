@@ -120,7 +120,7 @@ const Requests: React.FC<RequestsProps> = ({ currentUser, onDecided }) => {
 
     const quando = (pedido: PontoPedido) => {
         const jornada = jornadaDo(pedido);
-        const turno = pedido.tipo === 'fim' ? (jornada ? `Plantão de ${jornada.horas}h` : 'Plantão de 12h ou 24h') : pedido.turno;
+        const turno = pedido.tipo === 'fim' ? (jornada ? `Plantão de ${jornada.horas}h` : 'Plantão longo') : pedido.turno;
         return `${formatDateBR(pedido.data_dia)} · ${turno} · ${getSectorName(pedido.setor_id) ?? 'Sem setor'}`;
     };
 

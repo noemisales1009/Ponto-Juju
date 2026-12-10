@@ -6,12 +6,20 @@ import { friendlyError } from '../../utils/errors';
 import { obterPosicaoParaRegistro } from './pontoService';
 
 /**
- * Plantão de 12h (7h às 19h) ou 24h (7h às 7h): o médico bate só o início (a Manhã) e o fim.
+ * Plantão de 12h (7h às 19h), 18h (13h às 7h) ou 24h (7h às 7h): o médico bate só o início e o fim.
  * As regras (valor zero até o fim, desconto da saída antes da hora, prazo) ficam no banco:
- * sql/adicionar_plantao_12_24h.sql. Aqui só chamamos as funções e montamos os textos.
+ * sql/adicionar_plantao_12_24h.sql e sql/adicionar_plantao_18h.sql. Aqui só chamamos as funções
+ * e montamos os textos.
  */
 
-export type HorasPlantao = 12 | 24;
+export type HorasPlantao = 12 | 18 | 24;
+
+/** Turno em que cada plantão começa (é nele que o app pergunta) */
+export const TURNO_INICIO: Record<HorasPlantao, Shift> = {
+  12: 'Manhã',
+  18: 'Tarde',
+  24: 'Manhã',
+};
 
 /** Prazo para bater o fim pelo app, depois do fim previsto. Igual ao banco (encerrar_jornada). */
 export const PRAZO_BATER_FIM_HORAS = 2;
@@ -19,6 +27,7 @@ export const PRAZO_BATER_FIM_HORAS = 2;
 /** Turnos que o plantão marca além da Manhã */
 export const TURNOS_SEGUINTES: Record<HorasPlantao, Shift[]> = {
   12: ['Tarde'],
+  18: ['Noite'],
   24: ['Tarde', 'Noite'],
 };
 
@@ -85,7 +94,7 @@ const tratar = <T>(data: unknown, error: { code?: string; message?: string } | n
     console.error(`Erro ao ${contexto}:`, error);
     // Função ainda não criada no banco (SQL não rodado)
     if (error.code === 'PGRST202' || error.code === '42883') {
-      return { sucesso: false, erro: 'O plantão de 12h ou 24h ainda não está liberado. Fale com a administração.' };
+      return { sucesso: false, erro: 'Esta opção de plantão ainda não está liberada. Fale com a administração.' };
     }
     return { sucesso: false, erro: friendlyError(error, padrao) };
   }
