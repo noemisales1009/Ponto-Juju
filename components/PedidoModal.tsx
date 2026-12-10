@@ -1,10 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { PontoJornada, Sector, Shift } from '../types';
+import { Sector, Shift } from '../types';
 import { DISABLED_SECTORS, SECTOR_ID_MAP, getShortShift } from '../constants';
 import { formatDateBR, formatDateISO, formatMinutes, getTodayLocal } from '../utils/date';
 import { formatBRL } from '../utils/finance';
 import { PRAZO_PEDIDO_DIAS, TRANSICAO_FIM, emTransicao, getPrimeiroDiaPontoEsquecido, pedirAbonoAtraso, pedirPontoEsquecido } from '../src/services/pedidoService';
-import { horarioFim, nomeJornada, pedirFimEsquecido } from '../src/services/jornadaService';
 
 /** Ponto com desconto por atraso que o médico quer justificar */
 export interface PontoAtrasado {
@@ -22,8 +21,6 @@ interface PedidoModalProps {
     onSent: () => void;
     /** Com um ponto: justificar o atraso dele. Sem ponto: pedir um ponto esquecido. */
     pontoAtrasado?: PontoAtrasado | null;
-    /** Plantão de 12h/24h pendente: pedir o fim no horário em que saiu */
-    jornadaFim?: PontoJornada | null;
 }
 
 const MOTIVO_MINIMO = 10;
@@ -42,7 +39,7 @@ const optionClass = (selected: boolean) =>
 const fieldClass = 'block w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm focus:border-pmp-primary focus:ring-2 focus:ring-pmp-primary/20 text-sm py-2.5 px-3 outline-none';
 const labelClass = 'block text-sm font-medium text-pmp-text-primary dark:text-dark-pmp-text-primary mb-2';
 
-const PedidoModal: React.FC<PedidoModalProps> = ({ isOpen, onClose, onSent, pontoAtrasado, jornadaFim }) => {
+const PedidoModal: React.FC<PedidoModalProps> = ({ isOpen, onClose, onSent, pontoAtrasado }) => {
     // Dias dentro do prazo: hoje e os dias anteriores permitidos
     const dias = useMemo(() => {
         if (!isOpen) return [];
@@ -76,9 +73,7 @@ const PedidoModal: React.FC<PedidoModalProps> = ({ isOpen, onClose, onSent, pont
     if (!isOpen) return null;
 
     const motivoLimpo = motivo.trim();
-    const podeEnviar = motivoLimpo.length >= MOTIVO_MINIMO
-        && (pontoAtrasado ? true : jornadaFim ? Boolean(horario) : Boolean(dataDia && horario))
-        && !enviando;
+    const podeEnviar = motivoLimpo.length >= MOTIVO_MINIMO && (pontoAtrasado ? true : Boolean(dataDia && horario)) && !enviando;
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -89,8 +84,6 @@ const PedidoModal: React.FC<PedidoModalProps> = ({ isOpen, onClose, onSent, pont
 
         const resultado = pontoAtrasado
             ? await pedirAbonoAtraso(pontoAtrasado.id, motivoLimpo)
-            : jornadaFim
-            ? await pedirFimEsquecido(jornadaFim.id, horario, motivoLimpo)
             : await pedirPontoEsquecido({
                 dataDia,
                 turno,
@@ -115,7 +108,7 @@ const PedidoModal: React.FC<PedidoModalProps> = ({ isOpen, onClose, onSent, pont
             <div className="bg-pmp-surface dark:bg-dark-pmp-surface rounded-t-2xl sm:rounded-2xl shadow-xl w-full max-w-md max-h-[92vh] overflow-y-auto p-6 sm:p-8">
                 <div className="flex justify-between items-start gap-4 mb-3">
                     <h2 id="pedido-titulo" className="text-2xl font-bold text-pmp-text-primary dark:text-dark-pmp-text-primary">
-                        {pontoAtrasado ? 'Justificar atraso' : jornadaFim ? 'Esqueci de bater o fim' : 'Esqueci de bater o ponto'}
+                        {pontoAtrasado ? 'Justificar atraso' : 'Esqueci de bater o ponto'}
                     </h2>
                     <button type="button" onClick={onClose} className="text-pmp-text-secondary dark:text-dark-pmp-text-secondary hover:text-pmp-primary dark:hover:text-dark-pmp-primary p-1 rounded-full" aria-label="Fechar">
                         <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>
@@ -132,14 +125,6 @@ const PedidoModal: React.FC<PedidoModalProps> = ({ isOpen, onClose, onSent, pont
                         </p>
                         <p>Se a administração aprovar, o desconto é retirado.</p>
                     </div>
-                ) : jornadaFim ? (
-                    <div className="mb-5 space-y-1 text-sm text-pmp-text-secondary dark:text-dark-pmp-text-secondary">
-                        <p><strong>{nomeJornada(jornadaFim)}</strong> · fim previsto às {horarioFim(jornadaFim)}</p>
-                        <p>
-                            Informe o horário em que saiu. Se a administração aprovar, o plantão entra no pagamento,
-                            com desconto proporcional se você saiu antes da hora.
-                        </p>
-                    </div>
                 ) : (
                     <p className="mb-5 text-sm leading-relaxed text-pmp-text-secondary dark:text-dark-pmp-text-secondary">
                         Use quando não conseguiu bater o ponto: esqueceu, o GPS falhou ou chegou na Noite depois da meia-noite.
@@ -153,14 +138,7 @@ const PedidoModal: React.FC<PedidoModalProps> = ({ isOpen, onClose, onSent, pont
                 )}
 
                 <form onSubmit={handleSubmit} className="space-y-5">
-                    {jornadaFim && (
-                        <div>
-                            <label htmlFor="pedido-horario-saida" className={labelClass}>Horário que saiu</label>
-                            <input id="pedido-horario-saida" type="time" value={horario} onChange={e => setHorario(e.target.value)} className={fieldClass} required />
-                        </div>
-                    )}
-
-                    {!pontoAtrasado && !jornadaFim && (
+                    {!pontoAtrasado && (
                         <>
                             <div>
                                 <span className={labelClass} id="pedido-dia">Dia do plantão</span>
@@ -224,11 +202,7 @@ const PedidoModal: React.FC<PedidoModalProps> = ({ isOpen, onClose, onSent, pont
                             value={motivo}
                             onChange={e => setMotivo(e.target.value)}
                             maxLength={MOTIVO_MAXIMO}
-                            placeholder={pontoAtrasado
-                                ? 'Ex.: fiquei parado no trânsito por causa de um acidente'
-                                : jornadaFim
-                                ? 'Ex.: saí correndo para uma emergência e esqueci de bater'
-                                : 'Ex.: o GPS do celular não funcionou na hora de bater'}
+                            placeholder={pontoAtrasado ? 'Ex.: fiquei parado no trânsito por causa de um acidente' : 'Ex.: o GPS do celular não funcionou na hora de bater'}
                             className={fieldClass}
                             required
                         />

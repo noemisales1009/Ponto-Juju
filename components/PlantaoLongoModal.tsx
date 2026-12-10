@@ -17,13 +17,13 @@ type Opcao = { horas: HorasPlantao | null; titulo: string; detalhe: string };
 
 const OPCOES: Partial<Record<Shift, Opcao[]>> = {
     'Manhã': [
-        { horas: null, titulo: 'Só a Manhã', detalhe: '7h às 13h · bate o ponto só agora' },
-        { horas: 12, titulo: '12 horas', detalhe: '7h às 19h · Manhã e Tarde · bate o fim às 19h' },
-        { horas: 24, titulo: '24 horas', detalhe: '7h às 7h de amanhã · Manhã, Tarde e Noite · bate o fim às 7h' },
+        { horas: null, titulo: 'Só a Manhã', detalhe: '7h às 13h' },
+        { horas: 12, titulo: '12 horas', detalhe: '7h às 19h · Manhã e Tarde' },
+        { horas: 24, titulo: '24 horas', detalhe: '7h às 7h de amanhã · Manhã, Tarde e Noite' },
     ],
     'Tarde': [
-        { horas: null, titulo: 'Só a Tarde', detalhe: '13h às 19h · bate o ponto só agora' },
-        { horas: 18, titulo: '18 horas', detalhe: '13h às 7h de amanhã · Tarde e Noite · bate o fim às 7h' },
+        { horas: null, titulo: 'Só a Tarde', detalhe: '13h às 19h' },
+        { horas: 18, titulo: '18 horas', detalhe: '13h às 7h de amanhã · Tarde e Noite' },
     ],
 };
 
@@ -47,8 +47,8 @@ const PlantaoLongoModal: React.FC<PlantaoLongoModalProps> = ({ isOpen, onClose, 
                     </button>
                 </div>
                 <p className="mb-5 text-sm leading-relaxed text-pmp-text-secondary dark:text-dark-pmp-text-secondary">
-                    No plantão de {horasLongas} horas, você bate só o início e o fim. Os turnos seguintes já ficam no seu nome.
-                    Se sair antes da hora, o tempo que faltou é descontado.
+                    No plantão de {horasLongas} horas, você bate o ponto só agora. Os turnos seguintes já ficam no seu nome
+                    e o plantão termina sozinho no horário: não precisa bater a saída.
                 </p>
 
                 <div className="space-y-3">

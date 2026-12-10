@@ -3,7 +3,7 @@ import { User, Sector, Shift, PontoRow } from '../types';
 import { GPS_OBRIGATORIO, SECTOR_CONFIG, getSectorSlots, SECTOR_ID_MAP, SHIFT_START_HOUR, matchesShift } from '../constants';
 import { PONTO_LIVRE, dataLiberadaSemPedido, pontoLivreAtivo, registrarPonto } from '../src/services/pontoService';
 import { buscarTrocaPendente, confirmarTroca } from '../src/services/trocaService';
-import { HorasPlantao, TURNO_INICIO, TURNOS_SEGUINTES, abrirJornada, avisarJornadaAtualizada, horarioFim } from '../src/services/jornadaService';
+import { HorasPlantao, TURNO_INICIO, TURNOS_SEGUINTES, abrirJornada, horarioFim } from '../src/services/jornadaService';
 import { supabase } from '../services/supabaseClient';
 import { formatDateBR, formatMinutes, formatTimeBR, getTodayLocal, isValidDateISO, toDbTimestamp } from '../utils/date';
 import { friendlyError } from '../utils/errors';
@@ -135,7 +135,7 @@ const ShiftCard: React.FC<{
 
     const mensagemPlantaoLongo = (horas: HorasPlantao, fim: string) =>
         `Plantão de ${horas}h marcado: ${[TURNO_INICIO[horas], ...TURNOS_SEGUINTES[horas]].join(', ').replace(/, ([^,]*)$/, ' e $1')} estão no seu nome. ` +
-        `Não esqueça de bater o FIM do plantão às ${fim}. Até lá, o valor fica aguardando.`;
+        `O plantão termina sozinho às ${fim}: não precisa bater a saída.`;
 
     // Um colega avisou que passou este plantão e já pagou: quem bateu o ponto confirma
     const confirmarTrocaPendente = async () => {
@@ -227,7 +227,6 @@ const ShiftCard: React.FC<{
                     mensagemPlantao = jornada.sucesso
                         ? mensagemPlantaoLongo(horas, horarioFim(jornada.dados))
                         : `❌ O ponto da ${shift} foi batido, mas não deu para marcar o plantão de ${horas}h: ${jornada.erro} Bata o ponto de cada turno normalmente.`;
-                    if (jornada.sucesso) avisarJornadaAtualizada();
                 }
                 alert(mensagemPlantao ? `${mensagemPonto}\n\n${mensagemPlantao}` : mensagemPonto);
                 if (resultado.semGps && GPS_OBRIGATORIO) {
@@ -260,7 +259,6 @@ const ShiftCard: React.FC<{
                 return;
             }
             alert(`✅ ${mensagemPlantaoLongo(horas, horarioFim(jornada.dados))}`);
-            avisarJornadaAtualizada();
             onUpdate();
         } finally {
             setIsSaving(false);
