@@ -43,12 +43,30 @@ export interface PontoRow {
   setor_id: number;
   falta?: string | null;
   medico?: string;
+  /** Turno de um plantão de 12h/24h (sql/adicionar_plantao_12_24h.sql) */
+  jornada_id?: number | null;
+  /** Plantão de 12h/24h ainda sem o fim batido: valor zero até lá */
+  aguardando_fim?: boolean;
 }
 
-/** Linha da tabela ponto_pedido: justificativa de atraso ou pedido de ponto esquecido. */
+/** Linha da tabela ponto_jornada: plantão de 12h (7h às 19h) ou 24h (7h às 7h) */
+export interface PontoJornada {
+  id: number;
+  user_id: string;
+  setor_id: number;
+  data_dia: string;
+  horas: 12 | 24;
+  fim_previsto: string;
+  fim_em: string | null;
+  fim_origem: 'batido' | 'pedido' | null;
+  minutos_antecipados: number | null;
+  desconto_saida: number | string | null;
+}
+
+/** Linha da tabela ponto_pedido: justificativa de atraso, ponto esquecido ou fim de plantão esquecido. */
 export interface PontoPedido {
   id: number;
-  tipo: 'atraso' | 'esquecido';
+  tipo: 'atraso' | 'esquecido' | 'fim';
   user_id: string;
   ponto_id: number | null;
   data_dia: string;
@@ -63,6 +81,9 @@ export interface PontoPedido {
   decidido_por: string | null;
   decidido_em: string | null;
   observacao: string | null;
+  /** Só no tipo 'fim': o plantão de 12h/24h e o horário de saída informado */
+  jornada_id?: number | null;
+  fim_em?: string | null;
 }
 
 /** Linha da tabela ponto_troca: plantão passado e já pago. O valor vai para o cedente. */

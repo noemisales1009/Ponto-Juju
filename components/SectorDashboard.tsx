@@ -3,6 +3,7 @@ import { User, Sector, Shift, PontoRow } from '../types';
 import { GPS_OBRIGATORIO, SECTOR_CONFIG, getSectorSlots, SECTOR_ID_MAP, SHIFT_START_HOUR, matchesShift } from '../constants';
 import { PONTO_LIVRE, dataLiberadaSemPedido, pontoLivreAtivo, registrarPonto } from '../src/services/pontoService';
 import { buscarTrocaPendente, confirmarTroca } from '../src/services/trocaService';
+import { HorasPlantao, TURNOS_SEGUINTES, abrirJornada, avisarJornadaAtualizada, horarioFim } from '../src/services/jornadaService';
 import { supabase } from '../services/supabaseClient';
 import { formatDateBR, formatMinutes, formatTimeBR, getTodayLocal, isValidDateISO, toDbTimestamp } from '../utils/date';
 import { friendlyError } from '../utils/errors';
@@ -10,6 +11,7 @@ import { formatBRL } from '../utils/finance';
 import AbsenceModal from './AbsenceModal';
 import { avisarTrocaAtualizada } from './TrocaLembrete';
 import EditPontoModal from './EditPontoModal';
+import PlantaoLongoModal from './PlantaoLongoModal';
 
 const RecordItem: React.FC<{
     rec: PontoRow;
@@ -101,7 +103,36 @@ const ShiftCard: React.FC<{
     const isFreeDate = dataLiberadaSemPedido(selectedDate);
     const canClockNow = (isToday && hasStarted) || isFreeDate;
 
-    const canEditRecord = (rec: PontoRow) => String(rec.created_by) === String(currentUser.id) || isAdmin;
+    // Turno de plantão de 12h/24h: só o admin edita ou apaga (o banco também recusa)
+    const canEditRecord = (rec: PontoRow) => isAdmin || (String(rec.created_by) === String(currentUser.id) && !rec.jornada_id);
+
+    // Plantão de 12h/24h: começa na Manhã de hoje, antes de a Tarde começar, em setor com os três turnos
+    const [duracaoModo, setDuracaoModo] = useState<'bater' | 'converter' | null>(null);
+    const minhaManha = shift === 'Manhã' ? shiftPresences.find(r => String(r.user_id) === String(currentUser.id)) : undefined;
+    const podePlantaoLongo = shift === 'Manhã'
+        && isToday
+        && !isFreeDate
+        && SECTOR_CONFIG[sector].shifts.includes('Tarde')
+        && SECTOR_CONFIG[sector].shifts.includes('Noite')
+        && new Date().getHours() < SHIFT_START_HOUR['Tarde'];
+
+    // Vaga cheia ou registro do próprio médico em algum turno seguinte: não deixa marcar
+    const bloqueioPlantaoLongo = (horas: HorasPlantao): string | null => {
+        for (const turno of TURNOS_SEGUINTES[horas]) {
+            const doTurno = records.filter(r => matchesShift(r.turno, turno));
+            if (doTurno.some(r => String(r.user_id) === String(currentUser.id))) {
+                return `Você já tem um registro na ${turno} de hoje. Não dá para marcar o plantão de ${horas}h.`;
+            }
+            if (doTurno.length >= getSectorSlots(sector, turno, selectedDate)) {
+                return `A ${turno} já está com todas as vagas preenchidas. Não dá para marcar o plantão de ${horas}h.`;
+            }
+        }
+        return null;
+    };
+
+    const mensagemPlantaoLongo = (horas: HorasPlantao, fim: string) =>
+        `Plantão de ${horas}h marcado: Manhã, ${TURNOS_SEGUINTES[horas].join(' e ')} estão no seu nome. ` +
+        `Não esqueça de bater o FIM do plantão às ${fim}. Até lá, o valor fica aguardando.`;
 
     // Um colega avisou que passou este plantão e já pagou: quem bateu o ponto confirma
     const confirmarTrocaPendente = async () => {
@@ -148,6 +179,22 @@ const ShiftCard: React.FC<{
             return;
         }
 
+        if (podePlantaoLongo) {
+            setDuracaoModo('bater');
+            return;
+        }
+        await baterPonto(null);
+    };
+
+    const baterPonto = async (horas: HorasPlantao | null) => {
+        if (horas) {
+            const bloqueio = bloqueioPlantaoLongo(horas);
+            if (bloqueio) {
+                alert(`⚠️ ${bloqueio}`);
+                return;
+            }
+        }
+
         setIsSaving(true);
         try {
             // Registrar ponto no Supabase
@@ -162,13 +209,24 @@ const ShiftCard: React.FC<{
                 const { batido_em, minutos_atraso, desconto_atraso, recebedor_id } = resultado.dados ?? {};
                 const desconto = Number(desconto_atraso);
                 // Troca já confirmada: o banco gravou quem recebe e não descontou o atraso
-                alert(recebedor_id
+                const mensagemPonto = (recebedor_id
                     ? `✅ Ponto batido${batido_em ? ` às ${formatTimeBR(batido_em)}` : ''}${Number(minutos_atraso) > 0 ? `, com ${formatMinutes(minutos_atraso)} de atraso` : ''}. Plantão de troca: o valor vai inteiro para o colega que passou o plantão.`
                     : desconto > 0
                         ? `⚠️ Ponto batido às ${formatTimeBR(batido_em)}, com ${formatMinutes(minutos_atraso)} de atraso. Desconto de ${formatBRL(desconto)} no plantão.`
                         : batido_em
                             ? `✅ Ponto batido às ${formatTimeBR(batido_em)}, dentro do prazo de tolerância.`
                             : `✅ Ponto batido com sucesso!`);
+
+                // Plantão de 12h/24h: os turnos seguintes entram no nome do médico
+                let mensagemPlantao = '';
+                if (horas) {
+                    const jornada = await abrirJornada(Number(resultado.dados?.id), horas);
+                    mensagemPlantao = jornada.sucesso
+                        ? mensagemPlantaoLongo(horas, horarioFim(jornada.dados))
+                        : `❌ O ponto da Manhã foi batido, mas não deu para marcar o plantão de ${horas}h: ${jornada.erro} Bata o ponto de cada turno normalmente.`;
+                    if (jornada.sucesso) avisarJornadaAtualizada();
+                }
+                alert(mensagemPlantao ? `${mensagemPonto}\n\n${mensagemPlantao}` : mensagemPonto);
                 if (resultado.semGps && GPS_OBRIGATORIO) {
                     alert('Atenção: este ponto foi registrado SEM localização, porque o aparelho não liberou o GPS. A administração vê essa informação.');
                 }
@@ -180,6 +238,40 @@ const ShiftCard: React.FC<{
         } finally {
             setIsSaving(false);
         }
+    };
+
+    // Já bateu só a Manhã e resolveu ficar 12h ou 24h
+    const converterManha = async (horas: HorasPlantao) => {
+        if (!minhaManha) return;
+        const bloqueio = bloqueioPlantaoLongo(horas);
+        if (bloqueio) {
+            alert(`⚠️ ${bloqueio}`);
+            return;
+        }
+
+        setIsSaving(true);
+        try {
+            const jornada = await abrirJornada(minhaManha.id, horas);
+            if (jornada.sucesso === false) {
+                alert(`❌ ${jornada.erro}`);
+                return;
+            }
+            alert(`✅ ${mensagemPlantaoLongo(horas, horarioFim(jornada.dados))}`);
+            avisarJornadaAtualizada();
+            onUpdate();
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
+    const escolherDuracao = (horas: HorasPlantao | null) => {
+        const modo = duracaoModo;
+        setDuracaoModo(null);
+        if (modo === 'converter') {
+            if (horas) converterManha(horas);
+            return;
+        }
+        baterPonto(horas);
     };
 
     return (
@@ -242,6 +334,22 @@ const ShiftCard: React.FC<{
                     </svg>
                 </button>
             </div>
+            {minhaManha && !minhaManha.jornada_id && podePlantaoLongo && (
+                <button
+                    type="button"
+                    onClick={() => setDuracaoModo('converter')}
+                    disabled={isSaving}
+                    className="mt-3 w-full min-h-[40px] px-4 rounded-lg border border-pmp-primary/40 dark:border-dark-pmp-primary/40 text-sm font-semibold text-pmp-primary dark:text-dark-pmp-primary hover:bg-pmp-primary/10 dark:hover:bg-dark-pmp-primary/20 disabled:opacity-50 transition-colors"
+                >
+                    Vou ficar 12h ou 24h
+                </button>
+            )}
+            <PlantaoLongoModal
+                isOpen={duracaoModo !== null}
+                onClose={() => setDuracaoModo(null)}
+                onEscolher={escolherDuracao}
+                mostrarSoManha={duracaoModo === 'bater'}
+            />
         </div>
     );
 };
@@ -280,11 +388,18 @@ const SectorDashboard: React.FC<SectorDashboardProps> = ({ sector, currentUser, 
         setLoading(true);
 
         try {
-            const { data: pontos, error: errorPontos } = await supabase
+            const buscar = (colunas: string) => supabase
                 .from('ponto_juju2')
-                .select('id, user_id, created_by, data_dia, turno, setor_id, falta')
+                .select(colunas)
                 .eq('data_dia', date)
-                .eq('setor_id', SECTOR_ID_MAP[sector]);
+                .eq('setor_id', SECTOR_ID_MAP[sector])
+                .returns<PontoRow[]>();
+
+            let { data: pontos, error: errorPontos } = await buscar('id, user_id, created_by, data_dia, turno, setor_id, falta, jornada_id, aguardando_fim');
+            // Colunas do plantão de 12h/24h ainda não criadas (sql/adicionar_plantao_12_24h.sql não rodado)
+            if (errorPontos?.code === '42703') {
+                ({ data: pontos, error: errorPontos } = await buscar('id, user_id, created_by, data_dia, turno, setor_id, falta'));
+            }
 
             if (isStale()) return;
 

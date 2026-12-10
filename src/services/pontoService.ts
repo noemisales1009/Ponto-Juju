@@ -139,6 +139,18 @@ const obterLocalizacaoNoHospital = async (): Promise<ResultadoLocalizacao> => {
 };
 
 /**
+ * 📍 Posição para registrar junto com o fim do plantão de 12h/24h. Nunca recusa: sem posição
+ * ou fora do hospital, devolve o motivo, que fica registrado para o admin.
+ */
+export const obterPosicaoParaRegistro = async (): Promise<
+  { localizacao: Localizacao; motivoSemGps?: undefined } | { localizacao?: undefined; motivoSemGps: string }
+> => {
+  const { localizacao, erro, semGps } = await obterLocalizacaoNoHospital();
+  if (localizacao) return { localizacao };
+  return { motivoSemGps: (semGps || erro || 'Sem localização').slice(0, 300) };
+};
+
+/**
  * ✅ Verificar se o médico já bateu ponto no MESMO TURNO
  * Permite múltiplos turnos no mesmo dia, mas não permite duplicar o mesmo turno
  */

@@ -5,6 +5,8 @@ import { supabase } from '../services/supabaseClient';
 import { formatDateBR, formatMinutes, formatTimeBR } from '../utils/date';
 import { formatBRL } from '../utils/finance';
 import { buscarTodosPedidos, decidirPedido, formatHorario } from '../src/services/pedidoService';
+import { buscarJornadas, horarioFim } from '../src/services/jornadaService';
+import { PontoJornada } from '../types';
 import PedidoStatus, { TIPO_PEDIDO_LABEL } from './PedidoStatus';
 
 interface RequestsProps {
@@ -22,6 +24,7 @@ const Requests: React.FC<RequestsProps> = ({ currentUser, onDecided }) => {
     const [pedidos, setPedidos] = useState<PontoPedido[]>([]);
     const [nomes, setNomes] = useState<Map<string, string>>(new Map());
     const [faltas, setFaltas] = useState<Set<string>>(new Set());
+    const [jornadas, setJornadas] = useState<Map<number, PontoJornada>>(new Map());
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState(false);
     const [observacoes, setObservacoes] = useState<Record<number, string>>({});
@@ -42,7 +45,9 @@ const Requests: React.FC<RequestsProps> = ({ currentUser, onDecided }) => {
         const userIds = [...new Set(lista.flatMap(p => (p.decidido_por ? [p.user_id, p.decidido_por] : [p.user_id])))];
         const esquecidosPendentes = lista.filter(p => p.tipo === 'esquecido' && p.status === 'pendente');
 
-        const [{ data: medicos }, { data: usuarios }, { data: faltasDb }] = await Promise.all([
+        const jornadaIds = [...new Set(lista.flatMap(p => (p.tipo === 'fim' && p.jornada_id ? [p.jornada_id] : [])))];
+
+        const [{ data: medicos }, { data: usuarios }, { data: faltasDb }, jornadasDb] = await Promise.all([
             userIds.length
                 ? supabase.from('medicos_juju').select('user_id, medico').in('user_id', userIds)
                 : Promise.resolve({ data: [] as { user_id: string; medico: string }[] }),
@@ -57,6 +62,7 @@ const Requests: React.FC<RequestsProps> = ({ currentUser, onDecided }) => {
                     .in('user_id', [...new Set(esquecidosPendentes.map(p => p.user_id))])
                     .in('data_dia', [...new Set(esquecidosPendentes.map(p => p.data_dia))])
                 : Promise.resolve({ data: [] as { user_id: string; data_dia: string; turno: string }[] }),
+            buscarJornadas(jornadaIds),
         ]);
 
         // Mesmo critério da tela de plantões: medicos_juju primeiro, usuarios como alternativa
@@ -69,6 +75,7 @@ const Requests: React.FC<RequestsProps> = ({ currentUser, onDecided }) => {
         });
 
         setNomes(mapa);
+        setJornadas(new Map(jornadasDb.map(j => [j.id, j])));
         setFaltas(new Set((faltasDb || []).map(f => turnoKey(f.user_id, f.data_dia, getShortShift(f.turno) ?? f.turno))));
         setPedidos(lista);
         setLoading(false);
@@ -109,17 +116,34 @@ const Requests: React.FC<RequestsProps> = ({ currentUser, onDecided }) => {
             ? '1 pedido aguardando decisão'
             : `${pendentes.length} pedidos aguardando decisão`;
 
-    const quando = (pedido: PontoPedido) =>
-        `${formatDateBR(pedido.data_dia)} · ${pedido.turno} · ${getSectorName(pedido.setor_id) ?? 'Sem setor'}`;
+    const jornadaDo = (pedido: PontoPedido) => (pedido.jornada_id ? jornadas.get(pedido.jornada_id) : undefined);
 
-    const detalhe = (pedido: PontoPedido) =>
-        pedido.tipo === 'atraso'
-            ? `Bateu às ${formatHorario(pedido.horario)}, ${formatMinutes(pedido.minutos_atraso ?? 0)} de atraso, desconto de ${formatBRL(Number(pedido.desconto_original ?? 0))}`
-            : `Informou que chegou às ${formatHorario(pedido.horario)} · sem GPS`;
+    const quando = (pedido: PontoPedido) => {
+        const jornada = jornadaDo(pedido);
+        const turno = pedido.tipo === 'fim' ? (jornada ? `Plantão de ${jornada.horas}h` : 'Plantão de 12h ou 24h') : pedido.turno;
+        return `${formatDateBR(pedido.data_dia)} · ${turno} · ${getSectorName(pedido.setor_id) ?? 'Sem setor'}`;
+    };
+
+    const detalhe = (pedido: PontoPedido) => {
+        if (pedido.tipo === 'atraso') {
+            return `Bateu às ${formatHorario(pedido.horario)}, ${formatMinutes(pedido.minutos_atraso ?? 0)} de atraso, desconto de ${formatBRL(Number(pedido.desconto_original ?? 0))}`;
+        }
+        if (pedido.tipo === 'fim') {
+            const jornada = jornadaDo(pedido);
+            const saiu = pedido.fim_em
+                ? `${formatTimeBR(pedido.fim_em)} de ${new Date(pedido.fim_em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' })}`
+                : formatHorario(pedido.horario);
+            return `Não bateu o fim do plantão. Informou que saiu às ${saiu}${jornada ? ` (fim previsto: ${horarioFim(jornada)})` : ''}. ` +
+                'Se aprovar, o plantão entra no pagamento, com desconto se ele saiu antes da hora.';
+        }
+        return `Informou que chegou às ${formatHorario(pedido.horario)} · sem GPS`;
+    };
 
     const tipoClass = (tipo: PontoPedido['tipo']) =>
         tipo === 'atraso'
             ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300'
+            : tipo === 'fim'
+            ? 'bg-teal-100 dark:bg-teal-500/20 text-teal-800 dark:text-teal-300'
             : 'bg-sky-100 dark:bg-sky-500/20 text-sky-800 dark:text-sky-300';
 
     return (
@@ -138,7 +162,7 @@ const Requests: React.FC<RequestsProps> = ({ currentUser, onDecided }) => {
 
             {!loading && !loadError && pendentes.length === 0 && (
                 <p className="mb-8 p-6 rounded-xl border border-dashed border-slate-300 dark:border-slate-600 text-center text-sm text-pmp-text-secondary dark:text-dark-pmp-text-secondary">
-                    Tudo em dia. Quando um médico justificar um atraso ou pedir um ponto esquecido, o pedido aparece aqui.
+                    Tudo em dia. Quando um médico justificar um atraso, pedir um ponto esquecido ou o fim de um plantão, o pedido aparece aqui.
                 </p>
             )}
 

@@ -19,6 +19,7 @@ const STATUS: Record<PontoPedido['status'], { label: string; className: string }
 export const TIPO_PEDIDO_LABEL: Record<PontoPedido['tipo'], string> = {
     atraso: 'Justificativa de atraso',
     esquecido: 'Ponto esquecido',
+    fim: 'Fim do plantão esquecido',
 };
 
 const PedidoStatus: React.FC<{ status: PontoPedido['status'] }> = ({ status }) => (

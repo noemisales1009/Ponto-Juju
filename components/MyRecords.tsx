@@ -324,11 +324,12 @@ const MyRecords: React.FC<MyRecordsProps> = ({ currentUser }) => {
                             <li key={pedido.id} className="p-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
                                 <div className="min-w-0">
                                     <p className="text-sm font-semibold text-pmp-text-primary dark:text-dark-pmp-text-primary">
-                                        {formatDateBR(pedido.data_dia)} · {pedido.turno} · {getSectorName(pedido.setor_id) ?? 'Sem setor'}
+                                        {formatDateBR(pedido.data_dia)} · {pedido.tipo === 'fim' ? 'Plantão de 12h ou 24h' : pedido.turno} · {getSectorName(pedido.setor_id) ?? 'Sem setor'}
                                     </p>
                                     <p className="text-sm text-pmp-text-secondary dark:text-dark-pmp-text-secondary">
                                         {TIPO_PEDIDO_LABEL[pedido.tipo]}
                                         {pedido.tipo === 'esquecido' ? ` · chegou às ${formatHorario(pedido.horario)}` : ''}
+                                        {pedido.tipo === 'fim' ? ` · saiu às ${formatHorario(pedido.horario)}` : ''}
                                     </p>
                                     {pedido.observacao && (
                                         <p className="mt-1 text-sm text-pmp-text-secondary dark:text-dark-pmp-text-secondary break-words">
@@ -442,6 +443,15 @@ const MyRecords: React.FC<MyRecordsProps> = ({ currentUser }) => {
                                         ) : record.falta === 'Sim' ? (
                                             <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-red-100 dark:bg-red-500/20 text-red-800 dark:text-red-300 text-xs font-medium">
                                                 <span>✗</span> Falta
+                                            </span>
+                                        ) : record.aguardando_fim ? (
+                                            <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-sky-100 dark:bg-sky-500/20 text-sky-800 dark:text-sky-300 text-xs font-medium">
+                                                <span>⏳</span> Aguardando o fim do plantão
+                                            </span>
+                                        ) : Number(record.desconto_saida) > 0 ? (
+                                            <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 text-xs font-medium">
+                                                <span>!</span> Saiu {formatMinutes(record.minutos_saida)} antes (-{formatBRL(Number(record.desconto_saida))})
+                                                {Number(record.desconto_atraso) > 0 && ` · atraso -${formatBRL(Number(record.desconto_atraso))}`}
                                             </span>
                                         ) : Number(record.desconto_atraso) > 0 ? (
                                             <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 text-xs font-medium">

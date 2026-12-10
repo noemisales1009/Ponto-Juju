@@ -17,6 +17,7 @@ import LateReport from './components/LateReport';
 import GpsModal from './components/GpsModal';
 import { GPS_OBRIGATORIO, MOSTRAR_NOVIDADES } from './constants';
 import TrocaLembrete from './components/TrocaLembrete';
+import JornadaAviso from './components/JornadaAviso';
 import IlustracaoPonto from './components/IlustracaoPonto';
 import WhatsNewModal, { conferirNovidades, marcarNovidadesVistas } from './components/WhatsNewModal';
 import { verificarGps } from './src/services/pontoService';
@@ -259,6 +260,8 @@ const App: React.FC = () => {
           onHelpClick={MOSTRAR_NOVIDADES ? () => setNewsOpen(true) : undefined}
         />
         <main className="relative p-4 sm:p-6 lg:p-8 flex-grow pb-24 lg:pb-8">
+          {/* Plantão de 12h/24h sem o fim batido: aviso em todas as telas */}
+          <JornadaAviso key={String(currentUser.id)} currentUser={currentUser} />
           {MainContent}
         </main>
       </div>
