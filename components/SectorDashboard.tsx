@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { User, Sector, Shift, PontoRow } from '../types';
 import { GPS_OBRIGATORIO, SECTOR_CONFIG, getSectorSlots, SECTOR_ID_MAP, SHIFT_START_HOUR, matchesShift } from '../constants';
-import { PONTO_LIVRE, dataLiberadaSemPedido, pontoLivreAtivo, registrarPonto } from '../src/services/pontoService';
+import { PONTO_LIVRE, dataLiberadaSemPedido, podeBaterDataPassada, pontoLivreAtivo, registrarPonto, registrarPontoPassado } from '../src/services/pontoService';
 import { buscarTrocaPendente, confirmarTroca } from '../src/services/trocaService';
 import { HorasPlantao, TURNO_INICIO, TURNOS_SEGUINTES, abrirJornada, horarioFim } from '../src/services/jornadaService';
 import { supabase } from '../services/supabaseClient';
@@ -81,7 +81,9 @@ const ShiftCard: React.FC<{
     onDeletePonto: (pontoId: number) => Promise<void>;
     onEditPonto: (ponto: PontoRow) => void;
     isAdmin?: boolean;
-}> = ({ sector, shift, slots, currentUser, records, onUpdate, onRegisterAbsence, selectedDate, onDeletePonto, onEditPonto, isAdmin = false }) => {
+    /** Médico autorizado a bater o próprio ponto em data que já passou */
+    dataPassadaLiberada?: boolean;
+}> = ({ sector, shift, slots, currentUser, records, onUpdate, onRegisterAbsence, selectedDate, onDeletePonto, onEditPonto, isAdmin = false, dataPassadaLiberada = false }) => {
     const [isSaving, setIsSaving] = useState(false);
 
     // Filtrar registros por turno - aceita qualquer variação do nome do turno
@@ -101,7 +103,8 @@ const ShiftCard: React.FC<{
     const hasStarted = new Date().getHours() >= startHour;
     // Plantões de set/out de 2026: liberados sem pedido, por prazo (pontoService.PONTO_LIVRE)
     const isFreeDate = dataLiberadaSemPedido(selectedDate);
-    const canClockNow = (isToday && hasStarted) || isFreeDate;
+    const isPastAllowed = dataPassadaLiberada && isValidDateISO(selectedDate) && selectedDate < getTodayLocal();
+    const canClockNow = (isToday && hasStarted) || isFreeDate || isPastAllowed;
 
     // Turno de plantão de 12h/24h: só o admin edita ou apaga (o banco também recusa)
     const canEditRecord = (rec: PontoRow) => isAdmin || (String(rec.created_by) === String(currentUser.id) && !rec.jornada_id);
@@ -186,6 +189,10 @@ const ShiftCard: React.FC<{
             setDuracaoModo('bater');
             return;
         }
+        // Confere a data antes: o ponto entra direto no pagamento
+        if (isPastAllowed && !window.confirm(`Bater o seu ponto da ${shift} de ${formatDateBR(selectedDate)}, ${sector}?\n\nEssa data já passou. O ponto fica marcado como lançado depois.`)) {
+            return;
+        }
         await baterPonto(null);
     };
 
@@ -201,12 +208,14 @@ const ShiftCard: React.FC<{
         setIsSaving(true);
         try {
             // Registrar ponto no Supabase
-            const resultado = await registrarPonto(
-                currentUser.id,
-                selectedDate,
-                shift,
-                SECTOR_ID_MAP[sector]
-            );
+            const resultado = isPastAllowed
+                ? await registrarPontoPassado(selectedDate, shift, SECTOR_ID_MAP[sector])
+                : await registrarPonto(
+                    currentUser.id,
+                    selectedDate,
+                    shift,
+                    SECTOR_ID_MAP[sector]
+                );
 
             if (resultado.sucesso) {
                 const { batido_em, minutos_atraso, desconto_atraso, recebedor_id } = resultado.dados ?? {};
@@ -321,7 +330,7 @@ const ShiftCard: React.FC<{
                     className="flex-1 py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-pmp-primary dark:bg-dark-pmp-primary hover:bg-pmp-primary-dark dark:hover:bg-dark-pmp-primary-dark focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-pmp-primary-light disabled:bg-gray-300 dark:disabled:bg-gray-600 disabled:text-gray-500 dark:disabled:text-gray-400 disabled:cursor-not-allowed transition-colors shadow-sm"
                     title={hasClockedIn ? `Ponto batido por ${currentUser.name}` : ''}
                 >
-                    {isSaving ? 'Registrando...' : hasClockedIn ? `✓ ${currentUser.name}` : hasAbsence ? 'Falta Registrada' : isFreeDate ? 'Bater Ponto' : !isToday ? 'Só na data de hoje' : !hasStarted ? `A partir das ${String(startHour).padStart(2, '0')}:00` : 'Bater Ponto'}
+                    {isSaving ? 'Registrando...' : hasClockedIn ? `✓ ${currentUser.name}` : hasAbsence ? 'Falta Registrada' : isFreeDate || isPastAllowed ? 'Bater Ponto' : !isToday ? 'Só na data de hoje' : !hasStarted ? `A partir das ${String(startHour).padStart(2, '0')}:00` : 'Bater Ponto'}
                 </button>
                 <button
                     onClick={onRegisterAbsence}
@@ -373,6 +382,15 @@ const SectorDashboard: React.FC<SectorDashboardProps> = ({ sector, currentUser, 
     const [allUsers, setAllUsers] = useState<User[]>([]);
     const [isEditModalOpen, setEditModalOpen] = useState(false);
     const [editingPonto, setEditingPonto] = useState<PontoRow | null>(null);
+
+    const [dataPassadaLiberada, setDataPassadaLiberada] = useState(false);
+
+    useEffect(() => {
+        let cancelado = false;
+        setDataPassadaLiberada(false);
+        podeBaterDataPassada(currentUser.id).then(pode => { if (!cancelado) setDataPassadaLiberada(pode); });
+        return () => { cancelado = true; };
+    }, [currentUser.id]);
 
     // Garante que só a resposta da busca mais recente atualiza a tela
     const latestRequest = useRef(0);
@@ -706,6 +724,7 @@ const SectorDashboard: React.FC<SectorDashboardProps> = ({ sector, currentUser, 
                                     setEditModalOpen(true);
                                 }}
                                 isAdmin={isAdmin}
+                                dataPassadaLiberada={dataPassadaLiberada}
                             />
                         ))}
                     </div>

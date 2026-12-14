@@ -191,6 +191,42 @@ export const dataLiberadaSemPedido = (dataDia: string): boolean =>
   pontoLivreAtivo() && dataDia >= PONTO_LIVRE.inicio && dataDia <= PONTO_LIVRE.fim;
 
 /**
+ * Médico autorizado a bater o próprio ponto em data que já passou (tabela ponto_data_livre,
+ * sql/liberar_data_passada_por_medico.sql). Serve só para mostrar o botão: quem confere é o banco.
+ */
+export const podeBaterDataPassada = async (userId: string | number): Promise<boolean> => {
+  const { data, error } = await supabase
+    .from('ponto_data_livre')
+    .select('user_id')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error) {
+    // Tabela ainda não criada (SQL não rodado): vale a regra normal
+    if (error.code !== '42P01' && error.code !== 'PGRST205') console.error('Erro ao conferir liberação de data:', error);
+    return false;
+  }
+  return Boolean(data);
+};
+
+/** Bate o próprio ponto em data passada: sem horário, sem GPS e sem atraso */
+export const registrarPontoPassado = async (
+  dataDia: string,
+  turno: Shift,
+  setorId: number
+): Promise<{ sucesso: boolean; erro?: string; dados?: any; semGps?: boolean }> => {
+  const { data, error } = await supabase.rpc('registrar_presenca_passada', {
+    p_data_dia: dataDia,
+    p_turno: turno,
+    p_setor_id: setorId,
+  });
+  if (error) {
+    console.error('Erro ao registrar ponto em data passada:', error);
+    return { sucesso: false, erro: friendlyError(error, 'Não foi possível registrar o ponto. Tente novamente.') };
+  }
+  return { sucesso: true, dados: data };
+};
+
+/**
  * 🕐 Registrar o ponto de PRESENÇA do próprio médico (falta é gravada pela tela de Plantões)
  */
 export const registrarPonto = async (

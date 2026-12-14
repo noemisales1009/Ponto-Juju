@@ -248,7 +248,7 @@ const LocationReport: React.FC = () => {
                                             <td className={tdClass}>
                                                 {linha.local ? `${Math.round(linha.local.distancia)} m do centro` : linha.semGpsMotivo ? (
                                                     <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 text-xs font-medium" title={linha.semGpsMotivo}>
-                                                        Sem GPS: {linha.semGpsMotivo.split(' (')[0]}
+                                                        {linha.semGpsMotivo.startsWith('Lançado depois') ? linha.semGpsMotivo : `Sem GPS: ${linha.semGpsMotivo.split(' (')[0]}`}
                                                     </span>
                                                 ) : 'Sem GPS'}
                                             </td>
