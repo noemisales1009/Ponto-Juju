@@ -23,29 +23,8 @@ export const getPrimeiroDiaNoPrazo = (): string => {
 export const estaNoPrazo = (dataDia: string): boolean =>
   dataDia >= getPrimeiroDiaNoPrazo() && dataDia <= getTodayLocal();
 
-/**
- * Transição para a regra nova: até TRANSICAO_FIM, o ponto esquecido também pode ser pedido para
- * plantões desde TRANSICAO_INICIO. Depois disso o prazo volta sozinho para PRAZO_PEDIDO_DIAS.
- * Igual ao banco: sql/ajustar_prazo_ponto_esquecido.sql
- */
-export const TRANSICAO_INICIO = '2026-09-01';
-// Era 30/11; estendido até 04/12 para a regularização do fechamento (sql/estender_regularizacao_04_12.sql)
-export const TRANSICAO_FIM = '2026-12-04';
-
-export const emTransicao = (): boolean => getTodayLocal() <= TRANSICAO_FIM;
-
-/**
- * Justificativa de atraso: até TRANSICAO_FIM não tem prazo; depois volta para PRAZO_PEDIDO_DIAS.
- * Igual ao banco: pedir_abono_atraso (sql/estender_regularizacao_04_12.sql)
- */
-export const podeJustificarAtraso = (dataDia: string): boolean =>
-  dataDia <= getTodayLocal() && (emTransicao() || estaNoPrazo(dataDia));
-
-/** Primeiro dia aceito no pedido de ponto esquecido, "YYYY-MM-DD" */
-export const getPrimeiroDiaPontoEsquecido = (): string => {
-  const normal = getPrimeiroDiaNoPrazo();
-  return emTransicao() && TRANSICAO_INICIO < normal ? TRANSICAO_INICIO : normal;
-};
+/** Justificativa de atraso: só dentro do prazo. Igual ao banco: pedir_abono_atraso */
+export const podeJustificarAtraso = (dataDia: string): boolean => estaNoPrazo(dataDia);
 
 type Resultado = { sucesso: true; pedido: PontoPedido } | { sucesso: false; erro: string };
 
