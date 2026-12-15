@@ -17,6 +17,7 @@ import LateReport from './components/LateReport';
 import GpsModal from './components/GpsModal';
 import { GPS_OBRIGATORIO, MOSTRAR_NOVIDADES } from './constants';
 import TrocaLembrete from './components/TrocaLembrete';
+import LiberacaoAviso from './components/LiberacaoAviso';
 import IlustracaoPonto from './components/IlustracaoPonto';
 import WhatsNewModal, { conferirNovidades, marcarNovidadesVistas } from './components/WhatsNewModal';
 import { verificarGps } from './src/services/pontoService';
@@ -267,6 +268,8 @@ const App: React.FC = () => {
       <GpsModal isOpen={isGpsModalOpen && !isNewsOpen} onClose={() => setGpsModalOpen(false)} />
       <WhatsNewModal isOpen={isNewsOpen} onClose={handleCloseNews} isAdmin={isAdmin} />
       {!isNewsOpen && !isGpsModalOpen && <TrocaLembrete key={String(currentUser.id)} currentUser={currentUser} />}
+      {/* Plantões passados liberados para lançar direto, com o prazo */}
+      {!isNewsOpen && !isGpsModalOpen && <LiberacaoAviso key={`liberacao-${currentUser.id}`} currentUser={currentUser} />}
     </div>
   );
 };

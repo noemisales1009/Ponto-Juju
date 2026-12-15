@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Sector, Shift } from '../types';
-import { DISABLED_SECTORS, SECTOR_ID_MAP, getShortShift } from '../constants';
+import { DISABLED_SECTORS, SECTOR_ID_MAP, getSectorName, getShortShift } from '../constants';
 import { formatDateBR, formatDateISO, formatMinutes, getTodayLocal } from '../utils/date';
 import { formatBRL } from '../utils/finance';
 import { PRAZO_PEDIDO_DIAS, TRANSICAO_FIM, emTransicao, getPrimeiroDiaPontoEsquecido, pedirAbonoAtraso, pedirPontoEsquecido } from '../src/services/pedidoService';
+import { TurnoLiberado, buscarTurnosLiberados, diaCurto, liberadoParaBater } from '../src/services/liberacaoService';
 
 /** Ponto com desconto por atraso que o médico quer justificar */
 export interface PontoAtrasado {
@@ -57,6 +58,21 @@ const PedidoModal: React.FC<PedidoModalProps> = ({ isOpen, onClose, onSent, pont
     const [motivo, setMotivo] = useState('');
     const [enviando, setEnviando] = useState(false);
     const [erro, setErro] = useState<string | null>(null);
+    // Turnos liberados cujo prazo para bater direto já passou: agora só por este pedido
+    const [pendencias, setPendencias] = useState<TurnoLiberado[]>([]);
+
+    useEffect(() => {
+        if (!isOpen || pontoAtrasado) return;
+        let cancelado = false;
+        buscarTurnosLiberados().then(lista => {
+            if (!cancelado) setPendencias(lista.filter(t => !liberadoParaBater(t) && t.data_dia < getPrimeiroDiaPontoEsquecido()));
+        });
+        return () => { cancelado = true; };
+    }, [isOpen, pontoAtrasado]);
+
+    const chavePendencia = (t: TurnoLiberado) => `${t.data_dia}|${t.turno}|${t.setor_id}`;
+    const pendenciaEscolhida = pendencias.find(t =>
+        t.data_dia === dataDia && t.turno === turno && getSectorName(t.setor_id) === setor);
 
     // Cada abertura começa com o formulário limpo
     useEffect(() => {
@@ -150,6 +166,32 @@ const PedidoModal: React.FC<PedidoModalProps> = ({ isOpen, onClose, onSent, pont
                                         </button>
                                     ))}
                                 </div>
+                                {pendencias.length > 0 && (
+                                    <div className="mt-3">
+                                        <label htmlFor="pedido-pendencia" className="block text-xs font-medium text-pmp-text-secondary dark:text-dark-pmp-text-secondary mb-1">
+                                            Ou um plantão pendente liberado pela administração
+                                        </label>
+                                        <select
+                                            id="pedido-pendencia"
+                                            value={pendenciaEscolhida ? chavePendencia(pendenciaEscolhida) : ''}
+                                            onChange={e => {
+                                                const escolhido = pendencias.find(t => chavePendencia(t) === e.target.value);
+                                                if (!escolhido) return;
+                                                setDataDia(escolhido.data_dia);
+                                                setTurno(escolhido.turno);
+                                                setSetor(getSectorName(escolhido.setor_id) ?? setor);
+                                            }}
+                                            className={fieldClass}
+                                        >
+                                            <option value="">Escolher...</option>
+                                            {pendencias.map(t => (
+                                                <option key={chavePendencia(t)} value={chavePendencia(t)}>
+                                                    {diaCurto(t.data_dia)} · {t.turno} · {getSectorName(t.setor_id) ?? 'Sem setor'}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                )}
                                 {emTransicao() && (
                                     <div className="mt-3">
                                         <label htmlFor="pedido-outra-data" className="block text-xs font-medium text-pmp-text-secondary dark:text-dark-pmp-text-secondary mb-1">

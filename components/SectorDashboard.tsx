@@ -3,6 +3,7 @@ import { User, Sector, Shift, PontoRow } from '../types';
 import { GPS_OBRIGATORIO, SECTOR_CONFIG, getSectorSlots, SECTOR_ID_MAP, SHIFT_START_HOUR, matchesShift } from '../constants';
 import { PONTO_LIVRE, dataLiberadaSemPedido, podeBaterDataPassada, pontoLivreAtivo, registrarPonto, registrarPontoPassado } from '../src/services/pontoService';
 import { buscarTrocaPendente, confirmarTroca } from '../src/services/trocaService';
+import { TurnoLiberado, buscarTurnosLiberados, liberadoParaBater } from '../src/services/liberacaoService';
 import { HorasPlantao, TURNO_INICIO, TURNOS_SEGUINTES, abrirJornada, horarioFim } from '../src/services/jornadaService';
 import { supabase } from '../services/supabaseClient';
 import { formatDateBR, formatMinutes, formatTimeBR, getTodayLocal, isValidDateISO, toDbTimestamp } from '../utils/date';
@@ -83,7 +84,9 @@ const ShiftCard: React.FC<{
     isAdmin?: boolean;
     /** Médico autorizado a bater o próprio ponto em data que já passou */
     dataPassadaLiberada?: boolean;
-}> = ({ sector, shift, slots, currentUser, records, onUpdate, onRegisterAbsence, selectedDate, onDeletePonto, onEditPonto, isAdmin = false, dataPassadaLiberada = false }) => {
+    /** Turno passado liberado pela administração para todos, dentro do prazo */
+    turnoLiberado?: boolean;
+}> = ({ sector, shift, slots, currentUser, records, onUpdate, onRegisterAbsence, selectedDate, onDeletePonto, onEditPonto, isAdmin = false, dataPassadaLiberada = false, turnoLiberado = false }) => {
     const [isSaving, setIsSaving] = useState(false);
 
     // Filtrar registros por turno - aceita qualquer variação do nome do turno
@@ -103,7 +106,7 @@ const ShiftCard: React.FC<{
     const hasStarted = new Date().getHours() >= startHour;
     // Plantões de set/out de 2026: liberados sem pedido, por prazo (pontoService.PONTO_LIVRE)
     const isFreeDate = dataLiberadaSemPedido(selectedDate);
-    const isPastAllowed = dataPassadaLiberada && isValidDateISO(selectedDate) && selectedDate < getTodayLocal();
+    const isPastAllowed = (dataPassadaLiberada || turnoLiberado) && isValidDateISO(selectedDate) && selectedDate < getTodayLocal();
     const canClockNow = (isToday && hasStarted) || isFreeDate || isPastAllowed;
 
     // Turno de plantão de 12h/24h: só o admin edita ou apaga (o banco também recusa)
@@ -384,6 +387,13 @@ const SectorDashboard: React.FC<SectorDashboardProps> = ({ sector, currentUser, 
     const [editingPonto, setEditingPonto] = useState<PontoRow | null>(null);
 
     const [dataPassadaLiberada, setDataPassadaLiberada] = useState(false);
+    const [turnosLiberados, setTurnosLiberados] = useState<TurnoLiberado[]>([]);
+
+    useEffect(() => {
+        let cancelado = false;
+        buscarTurnosLiberados().then(lista => { if (!cancelado) setTurnosLiberados(lista.filter(t => liberadoParaBater(t))); });
+        return () => { cancelado = true; };
+    }, []);
 
     useEffect(() => {
         let cancelado = false;
@@ -725,6 +735,8 @@ const SectorDashboard: React.FC<SectorDashboardProps> = ({ sector, currentUser, 
                                 }}
                                 isAdmin={isAdmin}
                                 dataPassadaLiberada={dataPassadaLiberada}
+                                turnoLiberado={turnosLiberados.some(t =>
+                                    t.data_dia === selectedDate && t.turno === shift && t.setor_id === SECTOR_ID_MAP[sector])}
                             />
                         ))}
                     </div>
