@@ -107,8 +107,9 @@ const ShiftCard: React.FC<{
     const isPastAllowed = (dataPassadaLiberada || turnoLiberado) && isValidDateISO(selectedDate) && selectedDate < getTodayLocal();
     const canClockNow = (isToday && hasStarted) || isPastAllowed;
 
-    // Turno de plantão de 12h/24h: só o admin edita ou apaga (o banco também recusa)
-    const canEditRecord = (rec: PontoRow) => isAdmin || (String(rec.created_by) === String(currentUser.id) && !rec.jornada_id);
+    // Quem bateu edita ou apaga o próprio ponto, inclusive um turno do plantão de 12h/18h/24h
+    // marcado errado (sql/medico_apaga_turno_do_plantao.sql)
+    const canEditRecord = (rec: PontoRow) => isAdmin || String(rec.created_by) === String(currentUser.id);
 
     // Plantão longo, em setor que tem os turnos seguintes, antes de o próximo turno começar:
     // 12h ou 24h começam na Manhã (até 13h); 18h começa na Tarde (até 19h)
@@ -554,7 +555,9 @@ const SectorDashboard: React.FC<SectorDashboardProps> = ({ sector, currentUser, 
 
         const confirmMessage = isFalta
             ? `⚠️ Deletar FALTA de ${medico} em "${turno}"?`
-            : `⚠️ Deletar ponto de ${medico} em "${turno}"?`;
+            : recordToDelete?.jornada_id
+                ? `⚠️ Apagar o turno "${turno}" de ${medico}?\n\nEste turno faz parte de um plantão de 12h, 18h ou 24h. Os outros turnos do plantão continuam. Se sobrar só um, ele vira um ponto comum.`
+                : `⚠️ Deletar ponto de ${medico} em "${turno}"?`;
 
         if (!confirm(confirmMessage)) return;
 
